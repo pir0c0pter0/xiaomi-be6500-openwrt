@@ -33,6 +33,14 @@ Status date: 2026-08-12.
 - Official OpenWrt has no QCA8386 driver, QCN9224/RN02 board-data package, or `qcom,ipq5332-nand` path matching the live RN02 DT.
 - Downstream TIP/WLAN-AP carries QCA8386/MHT MDIO and DSA work for kernel 6.6; it is reference material for the later Ethernet phase, not part of the first boot.
 
+## Implementation Status
+
+- OpenWrt PR #23161 was rebased as ten unchanged patches onto pinned `main` commit `a27a3fea752e12b68253baafb93864b29fa46896`.
+- RN02 source commit `b36bff1602da3ed6d31605a5ab621fc90ecabb23` adds only the serial-first DTS and initramfs-only profile. Its public export is under `patches/openwrt/`.
+- The final local FIT is 8,257,536 bytes with SHA-256 `f51974b685145cf8d035e8cf680e2e6efb16e42f8ce1c8ee44118bb3e0b9cc9f` and internal revision `r35209+555-1a289c47a8`.
+- FIT, embedded initramfs, compiled DTB, metadata, and checksums pass local validation. Exactly one RN02 initramfs image exists and no RN02 persistent image exists.
+- Hardware boot remains unproven. A passive capture found the USB UART adapter but received no bytes; no command was sent to the router.
+
 ## Safety Rule
 
 Do not flash NAND until initramfs boot is proven.
@@ -133,4 +141,4 @@ Only after repeated initramfs boots and recovery are proven:
 
 ## Immediate Next Step
 
-Rebase PR #23161 onto the pinned OpenWrt main commit, add the serial-only RN02 DTS and initramfs-only device profile, build the `.itb`, and inspect the FIT/DTB locally. Then collect read-only U-Boot capability output over UART before the first RAM/TFTP boot. Do not write NAND or save the U-Boot environment.
+Power-cycle the RN02 while capturing UART at 115200 8N1, interrupt U-Boot only when explicitly authorized, and collect the read-only output of `version`, `bdinfo`, `printenv bootargs`, `help tftpboot`, `help bootm`, and `help iminfo`. Use that evidence to choose safe transient load/server addresses. Do not start RAM/TFTP boot, write NAND, or save the U-Boot environment until this gate is reviewed.

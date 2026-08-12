@@ -1,0 +1,111 @@
+From b36bff1602da3ed6d31605a5ab621fc90ecabb23 Mon Sep 17 00:00:00 2001
+From: Mario Junior <mariostjr@gmail.com>
+Date: Wed, 12 Aug 2026 12:23:32 -0300
+Subject: [PATCH] qualcommbe: ipq53xx: add Xiaomi BE6500 RN02 initramfs
+
+
+diff --git a/target/linux/qualcommbe/dts/ipq5332-xiaomi-rn02.dts b/target/linux/qualcommbe/dts/ipq5332-xiaomi-rn02.dts
+new file mode 100644
+index 0000000000..3a0be35ac7
+--- /dev/null
++++ b/target/linux/qualcommbe/dts/ipq5332-xiaomi-rn02.dts
+@@ -0,0 +1,78 @@
++/dts-v1/;
++
++#include <arm64/qcom/ipq5332.dtsi>
++
++/ {
++	model = "Xiaomi BE6500 (RN02)";
++	compatible = "xiaomi,rn02", "qcom,ipq5332-ap-mi01.2", "qcom,ipq5332";
++
++	aliases {
++		serial0 = &blsp1_uart0;
++	};
++
++	chosen {
++		bootargs = "console=ttyMSM0,115200n8";
++		stdout-path = "serial0:115200n8";
++	};
++
++	memory@40000000 {
++		device_type = "memory";
++		reg = <0x0 0x40000000 0x0 0x20000000>;
++	};
++
++	reserved-memory {
++		wcnss@4a900000 {
++			reg = <0x0 0x4a900000 0x0 0x02300000>;
++			no-map;
++		};
++
++		m3-dump@4cc00000 {
++			reg = <0x0 0x4cc00000 0x0 0x00100000>;
++			no-map;
++		};
++
++		q6-etr-dump@4cd00000 {
++			reg = <0x0 0x4cd00000 0x0 0x00100000>;
++			no-map;
++		};
++
++		q6-caldb@4ce00000 {
++			reg = <0x0 0x4ce00000 0x0 0x00500000>;
++			no-map;
++		};
++
++		mlo-global@4db00000 {
++			reg = <0x0 0x4db00000 0x0 0x01100000>;
++			no-map;
++		};
++
++		qcn9224-pcie0@4ec00000 {
++			reg = <0x0 0x4ec00000 0x0 0x02500000>;
++			no-map;
++		};
++
++		qcn9224-pcie1@51100000 {
++			reg = <0x0 0x51100000 0x0 0x02500000>;
++			no-map;
++		};
++
++		reserved@54800000 {
++			reg = <0x0 0x54800000 0x0 0x00080000>;
++			no-map;
++		};
++	};
++};
++
++&blsp1_uart0 {
++	pinctrl-0 = <&serial_0_pins>;
++	pinctrl-names = "default";
++	status = "okay";
++};
++
++&sleep_clk {
++	clock-frequency = <32000>;
++};
++
++&xo_board {
++	clock-frequency = <24000000>;
++};
+diff --git a/target/linux/qualcommbe/image/ipq53xx.mk b/target/linux/qualcommbe/image/ipq53xx.mk
+index 00c7ded2cf..0a7099cc01 100644
+--- a/target/linux/qualcommbe/image/ipq53xx.mk
++++ b/target/linux/qualcommbe/image/ipq53xx.mk
+@@ -42,0 +43,16 @@ TARGET_DEVICES += ubnt_u7-pro-xgs
++
++define Device/xiaomi_rn02
++	DEVICE_VENDOR := Xiaomi
++	DEVICE_MODEL := BE6500
++	DEVICE_VARIANT := RN02
++	DEVICE_DTS := ipq5332-xiaomi-rn02
++	DEVICE_DTS_CONFIG := config-rn02
++	FILESYSTEMS :=
++	SOC := ipq5332
++	SUPPORTED_DEVICES += xiaomi,rn02
++	KERNEL := kernel-bin | lzma
++	KERNEL_INITRAMFS := kernel-bin | lzma | \
++		fit lzma $$(KDIR)/image-$$(firstword $$(DEVICE_DTS)).dtb with-initrd | pad-to 64k
++	KERNEL_INITRAMFS_SUFFIX := .itb
++endef
++TARGET_DEVICES += xiaomi_rn02
