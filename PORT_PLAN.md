@@ -43,7 +43,7 @@ The first boot target must be an initramfs image over U-Boot/TFTP/serial. If the
 
 ### 1. Build Tree
 
-Create a separate OpenWrt working tree, not inside this router-notes repo.
+Create the ignored `upstream-openwrt/` checkout on its own `rn02-port` branch.
 
 Initial staging choice:
 
