@@ -1,6 +1,6 @@
 # BE6500 RN02 OpenWrt Port Plan
 
-Status date: 2026-06-29.
+Status date: 2026-08-12.
 
 ## Current Ground Truth
 
@@ -27,13 +27,11 @@ Status date: 2026-06-29.
 
 ## Upstream Status Checked
 
-- `openwrt-xiaomi/xmir-patcher` issue #171 is open and has no comments yet.
-- OpenWrt `main` has:
-  - `target/linux/qualcommax` with subtargets `ipq807x ipq60xx ipq50xx`, kernel 6.12.
-  - IPQ5332-related patches under `qualcommax/patches-6.12`.
-  - no `ipq53xx` subtarget and no RN02 device profile.
-  - `target/linux/qualcommbe` exists, but currently only `ipq95xx`, kernel 6.18, source-only.
-- OpenWrt code search found no RN02, no GL-BE9300/Flint 3 profile, no QCA8386 hit, and no QCN9224 hit in the official tree.
+- OpenWrt `main` at `a27a3fea752e12b68253baafb93864b29fa46896` uses kernel 6.18 for both `qualcommax` and `qualcommbe`.
+- Official `qualcommax` has subtargets `ipq807x ipq60xx ipq50xx`; official `qualcommbe` has only `ipq95xx` and no RN02 profile.
+- Open PR #23161 adds a CI-passing `qualcommbe/ipq53xx` subtarget plus IPQ5332 PCIe, NSSCC, PPE, and Ubiquiti U7 Pro XGS support. RN02 development uses this series without waiting for merge.
+- Official OpenWrt has no QCA8386 driver, QCN9224/RN02 board-data package, or `qcom,ipq5332-nand` path matching the live RN02 DT.
+- Downstream TIP/WLAN-AP carries QCA8386/MHT MDIO and DSA work for kernel 6.6; it is reference material for the later Ethernet phase, not part of the first boot.
 
 ## Safety Rule
 
@@ -49,46 +47,48 @@ Create a separate OpenWrt working tree, not inside this router-notes repo.
 
 Initial staging choice:
 
-- Add temporary `qualcommax/ipq53xx` scaffolding, copied from the closest `ipq50xx` target structure.
-- Enable only the minimum IPQ5332 kernel symbols needed to compile and boot initramfs.
-- Keep Wi-Fi and NSS/PPE out of the first boot image.
+- start from current OpenWrt `main`;
+- rebase the ten commits from open PR #23161 to obtain `qualcommbe/ipq53xx` and the IPQ5332 dependency stack;
+- keep each RN02 change as a separate commit on top so the dependency series can be dropped after upstream merge;
+- build only the RN02 initramfs FIT in the first cycle.
 
-Reason: official OpenWrt has IPQ5332 patches but no device target/profile to attach RN02 to.
+### 2. Serial-Only RN02 DTS
 
-### 2. Minimal RN02 DTS
+Create `ipq5332-xiaomi-rn02.dts` with only:
 
-Create `qcom-ipq5332-xiaomi-rn02.dts` from the live DT, but keep it minimal:
+- model and compatible chain;
+- 512 MiB memory and the fixed live reserved-memory regions;
+- the stock console UART at `0x078af000`;
+- 32 kHz sleep and 24 MHz XO clocks.
 
-- model/compatible
-- memory and reserved-memory required for boot
-- UART
-- NAND fixed partitions
-- reset/mesh buttons
-- one RGB LED, or skip LED if `pwm-rgb` is not upstream-friendly yet
-- MDIO/switch nodes only as far as needed to attempt one Ethernet port
-- PCIe/QCN9224 nodes can be present but disabled for first boot
+Leave NAND/UBI, PPE/EDMA, MDIO/QCA8386, PCIe, Wi-Fi, buttons, and PWM LED disabled or absent. The first DTS proves CPU, memory, timers, interrupts, and serial; it does not prove storage or networking.
 
-First DTS goal is boot correctness, not full hardware.
+### 3. Serial Initramfs Gate
 
-### 3. Initramfs Gate
-
-Build only initramfs first.
+Build only an initramfs FIT. Do not define RN02 factory, sysupgrade, UBI, raw NAND, or persistent rootfs images.
 
 Pass condition:
 
-- kernel boots on RN02
-- serial console works
-- root shell available
-- `/proc/mtd` matches stock partition map
-- UBI attach does not corrupt NAND
-- at least one LAN path can be tested without writing flash
+- stock U-Boot accepts the FIT loaded into RAM;
+- the kernel produces a stable serial log;
+- an interactive initramfs root shell is available;
+- a power cycle returns to untouched stock firmware.
 
 Fail condition:
 
-- no serial log
-- kernel panic before root shell
-- NAND partitions differ from stock
-- boot requires writing to inactive bank
+- U-Boot rejects the FIT;
+- no kernel serial output;
+- kernel panic before the root shell;
+- any automatic UBI attach or persistent write path appears.
+
+### 3.1 Read-Only NAND Gate
+
+Only after the serial initramfs gate passes:
+
+- port the smallest IPQ5332 NAND support required by the RN02;
+- expose every fixed partition from `port-intel/intel/mtd.txt` as read-only;
+- compare `/proc/mtd` offsets and sizes byte-for-byte with stock;
+- keep UBI detached and forbid erase/write operations.
 
 ### 4. Ethernet Gate
 
@@ -127,4 +127,4 @@ Only after repeated initramfs boots and recovery are proven:
 
 ## Immediate Next Step
 
-Clone OpenWrt into a separate working tree and create the minimal `ipq53xx` staging target + RN02 DTS skeleton. Do not build firmware images for flashing yet; only build initramfs.
+Rebase PR #23161 onto the pinned OpenWrt main commit, add the serial-only RN02 DTS and initramfs-only device profile, build the `.itb`, and inspect the FIT/DTB locally. Then collect read-only U-Boot capability output over UART before the first RAM/TFTP boot. Do not write NAND or save the U-Boot environment.
