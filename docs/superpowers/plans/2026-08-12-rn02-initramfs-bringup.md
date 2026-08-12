@@ -417,7 +417,22 @@ kernel_config="$(find build_dir -type f -path '*/linux-*/.config' -print -quit)"
 test -n "$kernel_config"
 rg -n '^CONFIG_INITRAMFS_SOURCE=.*root-qualcommbe' "$kernel_config"
 rg -n '^CONFIG_INITRAMFS_SOURCE=.*initramfs-base-files' "$kernel_config"
-test "$(jq '[.profiles[]?.images[]? | select(.name | test("initramfs"))] | length' bin/targets/qualcommbe/ipq53xx/profiles.json)" = "1"
+python3 - <<'PY'
+import json
+import re
+
+with open('bin/targets/qualcommbe/ipq53xx/profiles.json') as stream:
+
+	data = json.load(stream)
+images = data['profiles']['xiaomi_rn02']['images']
+assert len(images) == 1
+image = images[0]
+assert image['filesystem'] == 'initramfs'
+assert image['type'] == 'kernel'
+assert 'xiaomi_rn02' in image['name']
+assert 'initramfs' in image['name']
+assert not re.search(r'factory|sysupgrade|ubi|nand', json.dumps(image), re.I)
+PY
 (cd bin/targets/qualcommbe/ipq53xx && sha256sum -c sha256sums)
 dtb="$(find build_dir -type f -name 'image-ipq5332-xiaomi-rn02.dtb' -print -quit)"
 test -n "$dtb"
