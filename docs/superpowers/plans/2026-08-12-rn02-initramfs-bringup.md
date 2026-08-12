@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Build and locally validate an RN02-specific OpenWrt initramfs FIT that can be loaded through stock U-Boot without producing or invoking a persistent installation image.
+**Goal:** Build and locally validate an RN02-specific OpenWrt initramfs FIT that can be loaded through stock U-Boot without producing or automatically invoking a persistent installation image.
 
 **Architecture:** Use OpenWrt `main` at `a27a3fea752e12b68253baafb93864b29fa46896`, rebase the ten commits from PR `openwrt/openwrt#23161` head `9b2c9d215cc2becb94aa800f8f06bf8798ac68db`, and keep the RN02 change as one commit on top. The RN02 DTS enables only RAM, protected reserved-memory, clocks, and the stock UART; the image profile exposes only an initramfs FIT.
 
@@ -15,7 +15,7 @@
 - Keep NAND, UBI, PPE/EDMA, MDIO, QCA8386, PCIe, Wi-Fi, buttons, and PWM LED disabled or absent from the first RN02 DTS.
 - Use `port-intel/` as the source of truth for RAM, reserved-memory, compatible strings, UART, and later hardware phases.
 - Never add per-unit ART, bdata, MACs, serials, SSIDs, private addresses, keys, or secrets.
-- The coordination repository is `/var/home/mariostjr/Projetos/xiaomi-be6500-openwrt/.worktrees/rn02-port` on branch `rn02-port`.
+- The coordination repository is this repository (`.`) on branch `rn02-port` during implementation.
 - The ignored OpenWrt checkout is `upstream-openwrt/` inside that worktree and must use its own branch named `rn02-port`.
 - Do not wait for PR `#23161`: rebase it onto the pinned main commit; if that rebase conflicts, use its CI-passing head unchanged and continue.
 
@@ -178,16 +178,16 @@ Expected: PASS. If the directory exists, report `NEEDS_CONTEXT` rather than dele
 ```bash
 git clone https://github.com/openwrt/openwrt.git upstream-openwrt
 git -C upstream-openwrt fetch origin a27a3fea752e12b68253baafb93864b29fa46896
-git -C upstream-openwrt fetch origin refs/pull/23161/head:refs/remotes/origin/pr-23161
-test "$(git -C upstream-openwrt rev-parse refs/remotes/origin/pr-23161)" = "9b2c9d215cc2becb94aa800f8f06bf8798ac68db"
+git -C upstream-openwrt fetch origin 9b2c9d215cc2becb94aa800f8f06bf8798ac68db
+test "$(git -C upstream-openwrt rev-parse FETCH_HEAD)" = "9b2c9d215cc2becb94aa800f8f06bf8798ac68db"
 ```
 
-Expected: clone and fetch succeed; the PR ref equals the researched CI-passing head.
+Expected: clone and fetch succeed; `FETCH_HEAD` equals the researched CI-passing PR head.
 
 - [ ] **Step 3: Rebase the dependency series without inventing conflict resolutions**
 
 ```bash
-git -C upstream-openwrt switch --create rn02-port refs/remotes/origin/pr-23161
+git -C upstream-openwrt switch --create rn02-port 9b2c9d215cc2becb94aa800f8f06bf8798ac68db
 git -C upstream-openwrt rebase --onto a27a3fea752e12b68253baafb93864b29fa46896 1a289c47a817ab2e202f25854e1893d21b6dd483
 ```
 
@@ -438,6 +438,11 @@ dtb="$(find build_dir -type f -name 'image-ipq5332-xiaomi-rn02.dtb' -print -quit
 test -n "$dtb"
 dtc -I dtb -O dts -o /tmp/rn02-built.dts "$dtb"
 rg -n 'xiaomi,rn02|qcom,ipq5332-ap-mi01\.2|serial@78af000|0x20000000|wcnss@4a900000|qcn9224-pcie0@4ec00000' /tmp/rn02-built.dts
+! rg -n 'nand@|qcom,ipq5332-nand|qpic' /tmp/rn02-built.dts
+platform_upgrade="build_dir/target-aarch64_cortex-a53_musl/root-qualcommbe/lib/upgrade/platform.sh"
+test -f "$platform_upgrade"
+! rg -n 'xiaomi,rn02' "$platform_upgrade"
+test "$(rg -c 'Sysupgrade is not supported on your board yet\.' "$platform_upgrade")" = "2"
 if find bin/targets/qualcommbe/ipq53xx -maxdepth 1 -type f -name '*xiaomi_rn02*' | rg -i 'factory|sysupgrade|ubi|nand'; then exit 1; fi
 sha256sum "$artifact"
 stat -c '%n %s bytes' "$artifact"
@@ -463,7 +468,7 @@ The report must include:
 - rebased dependency head SHA or fallback statement;
 - RN02 commit SHA;
 - exact build command and result;
-- artifact absolute path, byte size, and SHA-256;
+- artifact path relative to the OpenWrt checkout, byte size, and SHA-256;
 - `dumpimage -l` summary;
 - built DTB validation summary;
 - confirmation that no RN02 factory/sysupgrade/UBI/NAND image exists;

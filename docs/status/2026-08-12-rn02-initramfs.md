@@ -55,6 +55,13 @@ derived the nonexistent `ipq5332-rn02.dts`. `FILESYSTEMS :=` is intentionally
 empty: qualcommbe otherwise inherits `IMAGES := sysupgrade.bin` and generated a
 forbidden persistent image during the negative safety test.
 
+The standard OpenWrt initramfs includes generic `sysupgrade`, MTD/UBI, and
+U-Boot environment maintenance tools. They are inert in this gate: the compiled
+RN02 DTB exposes no NAND/QPIC controller, the qualcommbe `platform.sh` contains
+no `xiaomi,rn02` case and returns “Sysupgrade is not supported on your board
+yet” from both default check/upgrade paths, and no boot script invokes these
+tools. Never run them on the router.
+
 ## Reproducing the Source Tree
 
 From the coordination repository:
@@ -62,9 +69,11 @@ From the coordination repository:
 ```bash
 git clone https://github.com/openwrt/openwrt.git upstream-openwrt
 git -C upstream-openwrt fetch origin a27a3fea752e12b68253baafb93864b29fa46896
-git -C upstream-openwrt fetch origin \
-  refs/pull/23161/head:refs/remotes/origin/pr-23161
-git -C upstream-openwrt switch -c rn02-port refs/remotes/origin/pr-23161
+git -C upstream-openwrt fetch origin 9b2c9d215cc2becb94aa800f8f06bf8798ac68db
+test "$(git -C upstream-openwrt rev-parse FETCH_HEAD)" = \
+  9b2c9d215cc2becb94aa800f8f06bf8798ac68db
+git -C upstream-openwrt switch -c rn02-port \
+  9b2c9d215cc2becb94aa800f8f06bf8798ac68db
 git -C upstream-openwrt rebase --onto \
   a27a3fea752e12b68253baafb93864b29fa46896 \
   1a289c47a817ab2e202f25854e1893d21b6dd483
@@ -152,8 +161,11 @@ Fresh validation confirmed:
 - the FDT extracted from the FIT is byte-identical to the compiled RN02 DTB;
 - the compiled DTB contains the expected compatible chain, RAM, UART, clocks,
   and reserved-memory values;
+- the compiled DTB contains no NAND/QPIC node and the platform upgrade handler
+  rejects RN02 through both default paths;
 - no final RN02 filename or metadata contains factory, sysupgrade, UBI, or NAND;
-- independent task and final reviews closed with no remaining findings.
+- the exported patch applies over the pinned dependency head and reproduces the
+  RN02 source tree.
 
 ## UART State and Next Gate
 

@@ -4,7 +4,7 @@
 
 **Program goal:** Complete the OpenWrt port for all hardware exposed by the Xiaomi BE6500 RN02, without waiting for upstream IPQ53xx support to merge.
 
-**This cycle:** Produce and locally validate the first RN02-specific OpenWrt initramfs FIT image. It must boot from RAM through the stock U-Boot console and must not contain or invoke any persistent installation path.
+**This cycle:** Produce and locally validate the first RN02-specific OpenWrt initramfs FIT image. It must boot from RAM through the stock U-Boot console and must not generate, enable, or automatically invoke an RN02 persistent installation path.
 
 ## Program decomposition
 
@@ -61,6 +61,8 @@ The RN02 device entry builds an ARM64 FIT containing the compressed kernel, RN02
 
 The RN02 entry defines no `factory`, `sysupgrade`, UBI, or raw NAND image. It adds no upgrade script, U-Boot environment script, A/B flag logic, or persistent root filesystem recipe.
 
+The standard OpenWrt initramfs still contains generic maintenance commands such as `sysupgrade`, `mtd`, UBI tools, and U-Boot environment tools. They are not an RN02 installation path: the RN02 DT exposes no NAND controller, the qualcommbe platform upgrade handler rejects `xiaomi,rn02`, and this gate never invokes them. Their presence does not authorize their use on the router.
+
 The build selects only `qualcommbe/ipq53xx`, the RN02 device, and initramfs. Wi-Fi firmware and board data are excluded from this image.
 
 ## Local validation
@@ -72,14 +74,15 @@ The build passes only when all of these checks succeed:
 3. The RN02 DTS compiles without new errors.
 4. `dumpimage -l` shows one AArch64 kernel image, the RN02 FDT, the initramfs embedded in that kernel image, and the RN02 FIT configuration.
 5. Decompiling the built DTB confirms the compatible chain, 512 MiB memory, reserved regions, and UART selection.
-6. The RN02 output directory contains no filename matching `factory`, `sysupgrade`, `ubi`, or `nand`.
-7. The OpenWrt branch contains no per-unit MAC, ART, bdata, serial, SSID, private address, key, or secret.
+6. The compiled DTB exposes no NAND/QPIC node and the qualcommbe platform upgrade handler has no RN02 case, so its default path rejects the board.
+7. The RN02 output directory contains no filename matching `factory`, `sysupgrade`, `ubi`, or `nand`.
+8. The OpenWrt branch contains no per-unit MAC, ART, bdata, serial, SSID, private address, key, or secret.
 
 The build report records the OpenWrt base SHA, dependency PR head SHA, RN02 commit SHA, build command, artifact path, size, and SHA-256.
 
 ## Hardware validation gate
 
-The user has confirmed physical UART access. Before loading the image, collect the stock U-Boot output of `version`, `bdinfo`, `printenv`, `help tftpboot`, `help bootm`, and `help iminfo`. These commands are read-only.
+The user has confirmed physical UART access. Before loading the image, collect the stock U-Boot output of `version`, `bdinfo`, `printenv bootargs`, `help tftpboot`, `help bootm`, and `help iminfo`. These commands are read-only.
 
 After a read-only `printenv bootargs` confirms the stock `ubi.mtd=...`, `root=mtd:...`, and `rootwait` arguments, the separately authorized first RAM-only test must set only `setenv bootargs 'console=ttyMSM0,115200n8'` in volatile memory. Run `printenv bootargs` again and require that `ubi.mtd`, `root=mtd`, and `rootwait` are absent. Never run `saveenv`, `nand write`, `ubi write`, `mtd`, `sysupgrade`, or `fw_setenv`, and do not execute any command that changes flash or the A/B flags.
 

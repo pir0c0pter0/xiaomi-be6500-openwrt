@@ -39,6 +39,7 @@ Status date: 2026-08-12.
 - RN02 source commit `b36bff1602da3ed6d31605a5ab621fc90ecabb23` adds only the serial-first DTS and initramfs-only profile. Its public export is under `patches/openwrt/`.
 - The final local FIT is 8,257,536 bytes with SHA-256 `f51974b685145cf8d035e8cf680e2e6efb16e42f8ce1c8ee44118bb3e0b9cc9f` and internal revision `r35209+555-1a289c47a8`.
 - FIT, embedded initramfs, compiled DTB, metadata, and checksums pass local validation. Exactly one RN02 initramfs image exists and no RN02 persistent image exists.
+- The standard initramfs contains generic maintenance binaries, but the compiled RN02 DTB exposes no NAND/QPIC node, the qualcommbe upgrade handler rejects RN02, and no gate invokes those tools.
 - Hardware boot remains unproven. A passive capture found the USB UART adapter but received no bytes; no command was sent to the router.
 
 ## Safety Rule
