@@ -335,7 +335,9 @@ define Device/xiaomi_rn02
 	DEVICE_VENDOR := Xiaomi
 	DEVICE_MODEL := BE6500
 	DEVICE_VARIANT := RN02
+	DEVICE_DTS := ipq5332-xiaomi-rn02
 	DEVICE_DTS_CONFIG := config-rn02
+	FILESYSTEMS :=
 	SOC := ipq5332
 	SUPPORTED_DEVICES += xiaomi,rn02
 	KERNEL := kernel-bin | lzma
@@ -345,6 +347,8 @@ define Device/xiaomi_rn02
 endef
 TARGET_DEVICES += xiaomi_rn02
 ```
+
+These overrides avoid the nonexistent default DTS and suppress the inherited sysupgrade loop.
 
 Do not add `IMAGES`, `IMAGE/*`, `IMAGE_SIZE`, `NAND_SIZE`, UBI, factory, sysupgrade, upgrade scripts, or device packages.
 
@@ -405,9 +409,16 @@ test "$(find bin/targets/qualcommbe/ipq53xx -maxdepth 1 -type f -name '*xiaomi_r
 artifact="$(find bin/targets/qualcommbe/ipq53xx -maxdepth 1 -type f -name '*xiaomi_rn02*initramfs*.itb' -print -quit)"
 dumpimage -l "$artifact" | tee /tmp/rn02-dumpimage.txt
 rg -n 'Architecture:.*(ARM64|AArch64)' /tmp/rn02-dumpimage.txt
+rg -n 'Kernel Image' /tmp/rn02-dumpimage.txt
 rg -n 'Configuration.*config-rn02|Default Configuration.*config-rn02' /tmp/rn02-dumpimage.txt
-rg -n 'RAMDisk Image|ramdisk' /tmp/rn02-dumpimage.txt
 rg -n 'Flat Device Tree' /tmp/rn02-dumpimage.txt
+test "$(rg -c '^CONFIG_TARGET_ROOTFS_INITRAMFS=y$' .config)" = "1"
+kernel_config="$(find build_dir -type f -path '*/linux-*/.config' -print -quit)"
+test -n "$kernel_config"
+rg -n '^CONFIG_INITRAMFS_SOURCE=.*root-qualcommbe' "$kernel_config"
+rg -n '^CONFIG_INITRAMFS_SOURCE=.*initramfs-base-files' "$kernel_config"
+test "$(jq '[.profiles[]?.images[]? | select(.name | test("initramfs"))] | length' bin/targets/qualcommbe/ipq53xx/profiles.json)" = "1"
+(cd bin/targets/qualcommbe/ipq53xx && sha256sum -c sha256sums)
 dtb="$(find build_dir -type f -name 'image-ipq5332-xiaomi-rn02.dtb' -print -quit)"
 test -n "$dtb"
 dtc -I dtb -O dts -o /tmp/rn02-built.dts "$dtb"

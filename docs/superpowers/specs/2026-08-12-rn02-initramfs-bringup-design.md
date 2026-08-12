@@ -70,7 +70,7 @@ The build passes only when all of these checks succeed:
 1. The rebased OpenWrt baseline applies without unresolved conflicts.
 2. Kernel patches and the `qualcommbe/ipq53xx` target compile successfully.
 3. The RN02 DTS compiles without new errors.
-4. `dumpimage -l` shows one ARM64 kernel, the RN02 DTB, initramfs, and the RN02 FIT configuration.
+4. `dumpimage -l` shows one AArch64 kernel image, the RN02 FDT, the initramfs embedded in that kernel image, and the RN02 FIT configuration.
 5. Decompiling the built DTB confirms the compatible chain, 512 MiB memory, reserved regions, and UART selection.
 6. The RN02 output directory contains no filename matching `factory`, `sysupgrade`, `ubi`, or `nand`.
 7. The OpenWrt branch contains no per-unit MAC, ART, bdata, serial, SSID, private address, key, or secret.
@@ -81,7 +81,9 @@ The build report records the OpenWrt base SHA, dependency PR head SHA, RN02 comm
 
 The user has confirmed physical UART access. Before loading the image, collect the stock U-Boot output of `version`, `bdinfo`, `printenv`, `help tftpboot`, `help bootm`, and `help iminfo`. These commands are read-only.
 
-The first hardware test may configure transient U-Boot environment variables in RAM, transfer the FIT by TFTP, inspect it with `iminfo`, and execute it with `bootm`. It must not run `saveenv`, `nand write`, `ubi write`, `mtd`, `sysupgrade`, `fw_setenv`, or any command that changes flash or the A/B flags.
+After a read-only `printenv bootargs` confirms the stock `ubi.mtd=...`, `root=mtd:...`, and `rootwait` arguments, the separately authorized first RAM-only test must set only `setenv bootargs 'console=ttyMSM0,115200n8'` in volatile memory. Run `printenv bootargs` again and require that `ubi.mtd`, `root=mtd`, and `rootwait` are absent. Never run `saveenv`, `nand write`, `ubi write`, `mtd`, `sysupgrade`, or `fw_setenv`, and do not execute any command that changes flash or the A/B flags.
+
+This section documents the hardware gate only; this documentation change authorizes neither booting nor flashing.
 
 The hardware pass condition is a stable serial log and an interactive initramfs shell. NAND and Ethernet are not part of this first pass. A power cycle must return directly to the untouched stock firmware.
 

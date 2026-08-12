@@ -39,6 +39,12 @@ Do not flash NAND until initramfs boot is proven.
 
 The first boot target must be an initramfs image over U-Boot/TFTP/serial. If there is no working serial/U-Boot recovery path, stop before any write to `rootfs` or `rootfs_1`.
 
+## Hardware Validation Gate
+
+After a read-only `printenv bootargs` confirms the stock `ubi.mtd=...`, `root=mtd:...`, and `rootwait` arguments, the separately authorized first RAM-only test must set only `setenv bootargs 'console=ttyMSM0,115200n8'` in volatile memory. Run `printenv bootargs` again and require that `ubi.mtd`, `root=mtd`, and `rootwait` are absent. Never run `saveenv`.
+
+This section documents the hardware gate only; this documentation change authorizes neither booting nor flashing.
+
 ## Port Phases
 
 ### 1. Build Tree
