@@ -1,7 +1,7 @@
 /upstream-openwrt/
+/.worktrees/
 /build/
 /dl/
 /.config
 /.config.old
 *.log
-
